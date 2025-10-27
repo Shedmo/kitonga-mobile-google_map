@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "401141730926",
+    "project_id": "kitonga-app-f7b42",
+    "storage_bucket": "kitonga-app-f7b42.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:401141730926:android:b1eaf6022e4d1fcaa9a07f",
+        "android_client_info": {
+          "package_name": "tz.co.posta.kitonga"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlbCiY794YhY2iA8dvPgllKhdIQZZ4E64"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

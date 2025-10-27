@@ -1,0 +1,192 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
+import 'package:gap/gap.dart';
+import 'package:ready_ecommerce/config/app_color.dart';
+import 'package:ready_ecommerce/config/app_text_style.dart';
+import 'package:ready_ecommerce/config/theme.dart';
+import 'package:ready_ecommerce/controllers/eCommerce/order/order_controller.dart';
+import 'package:ready_ecommerce/controllers/misc/misc_controller.dart';
+import 'package:ready_ecommerce/generated/l10n.dart';
+import 'package:ready_ecommerce/models/eCommerce/order/order_model.dart';
+import 'package:ready_ecommerce/utils/global_function.dart';
+import '../components/my_order_card_widget.dart';
+
+class MyOrderLayout extends ConsumerStatefulWidget {
+  const MyOrderLayout({super.key});
+
+  static TextEditingController nameController = TextEditingController();
+  static TextEditingController phoneController = TextEditingController();
+  static TextEditingController emailController = TextEditingController();
+
+  @override
+  ConsumerState<MyOrderLayout> createState() => _MyOrderLayoutState();
+
+  static List<Map<String, dynamic>> getOrderStatus(BuildContext context) {
+    return [
+      {'key': 'all', 'value': S.of(context).all},
+      {'key': 'Pending', 'value': S.of(context).pending},
+      {'key': 'Confirm', 'value': S.of(context).confirm},
+      {'key': 'Processing', 'value': S.of(context).processig},
+      {'key': 'On the Way', 'value': S.of(context).onTheWay},
+      {'key': 'Delivered', 'value': S.of(context).delivered},
+      {'key': 'Cancelled', 'value': S.of(context).cancelled}, 
+    ];
+  }
+}
+
+class _MyOrderLayoutState extends ConsumerState<MyOrderLayout> {
+  final ScrollController orderScrollController = ScrollController();
+  int page = 1;
+  int perPage = 20;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(selectedMyOrderIndexProvider.notifier).state = 0;
+      final orderController = ref.read(orderControllerProvider.notifier);
+      if (orderController != null) {
+        orderController.getOrders(
+          orderStatus: null,
+          page: page,
+          perPage: perPage,
+          isPagination: false,
+        );
+      }
+    });
+    orderScrollController.addListener(orderScrollListener);
+  }
+
+  void orderScrollListener() {
+    if (orderScrollController.offset >= orderScrollController.position.maxScrollExtent) {
+      final orderController = ref.read(orderControllerProvider.notifier);
+      if (orderController != null) {
+        final totalOrders = orderController.totalOrder ?? 0;
+        final orders = orderController.orders ?? [];
+
+        if (orders.length < totalOrders) {
+          page++;
+          int selectedIndex = ref.read(selectedMyOrderIndexProvider.notifier).state;
+          orderController.getOrders(
+            isPagination: true,
+            page: page,
+            perPage: perPage,
+            orderStatus: MyOrderLayout.getOrderStatus(context)[selectedIndex]['key'],
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: colors(context).accentColor,
+      appBar: AppBar(
+        title: Text(S.of(context).myOrder),
+        surfaceTintColor: Theme.of(context).scaffoldBackgroundColor,
+        centerTitle: true,
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Gap(3.h),
+          _buildTabBarWidget(context, ref),
+          Gap(5.h),
+          _buildOrderListWidget(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOrderListWidget() {
+    final orderController = ref.watch(orderControllerProvider.notifier);
+    final orders = orderController?.orders ?? [];
+
+    return Expanded(
+      child: (ref.watch(orderControllerProvider) ?? false)
+          ? const Center(child: CircularProgressIndicator())
+          : AnimationLimiter(
+              child: orders.isEmpty
+                  ? Center(
+                      child: Text(
+                        'Order not found!',
+                        style: AppTextStyle(context).subTitle,
+                      ),
+                    )
+                  : ListView.builder(
+                      controller: orderScrollController,
+                      itemCount: orders.length,
+                      itemBuilder: (context, index) {
+                        final OrderModel order = orders[index];
+                        return AnimationConfiguration.staggeredList(
+                          position: index,
+                          duration: const Duration(milliseconds: 375),
+                          child: SlideAnimation(
+                            verticalOffset: 50.h,
+                            child: FadeInAnimation(
+                              child: MyOrderCard(order: order),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+    );
+  }
+
+  Widget _buildTabBarWidget(BuildContext context, WidgetRef ref) {
+    return Container(
+      height: 50.h,
+      width: double.infinity,
+      color: GlobalFunction.getContainerColor(),
+      child: ListView.builder(
+        padding: EdgeInsets.only(left: 12.w),
+        scrollDirection: Axis.horizontal,
+        itemCount: MyOrderLayout.getOrderStatus(context).length,
+        itemBuilder: (context, index) => InkWell(
+          onTap: () {
+            if (ref.read(selectedMyOrderIndexProvider.notifier).state != index) {
+              ref.read(selectedMyOrderIndexProvider.notifier).state = index;
+              page = 1;
+              final orderController = ref.read(orderControllerProvider.notifier);
+              if (orderController != null) {
+                orderController.getOrders(
+                  orderStatus: index != 0
+                      ? MyOrderLayout.getOrderStatus(context)[index]['key']
+                      : null,
+                  page: page,
+                  perPage: perPage,
+                  isPagination: false,
+                );
+              }
+            }
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            margin: EdgeInsets.symmetric(vertical: 5.h, horizontal: 6.w),
+            padding: EdgeInsets.symmetric(horizontal: 16.w),
+            decoration: BoxDecoration(
+              color: ref.watch(selectedMyOrderIndexProvider) == index
+                  ? colors(context).primaryColor
+                  : colors(context).accentColor,
+              borderRadius: BorderRadius.circular(30.r),
+            ),
+            child: Center(
+              child: Text(
+                MyOrderLayout.getOrderStatus(context)[index]['value'],
+                style: AppTextStyle(context).bodyTextSmall.copyWith(
+                      color: ref.watch(selectedMyOrderIndexProvider) == index
+                          ? EcommerceAppColor.white
+                          : null,
+                    ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
